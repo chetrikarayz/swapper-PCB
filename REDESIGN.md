@@ -1,5 +1,8 @@
 # Swapper PCB redesign plan (Rev B)
 
+> **Status:** implemented in [`rev-b/`](rev-b/README.md): power board, ESP32 and Blue Pill logic boards, and the DIN-rail enclosure.
+> Where the implementation differs from this plan, the section is marked below.
+
 ## 1. Background
 
 The swapper is an ESP32 controller that moves a single-phase load between the
@@ -62,9 +65,9 @@ N ──────────────────────────
 ### 3.2 Contactor coil outputs and suppression
 
 - Screw terminals for R, Y, B, N (inputs) and Cont_R, Cont_Y, Cont_B (to contactor A1). Contactor A2 goes to N.
-- On the PCB, from each Cont_x to N: an RC snubber (100 Ω 1 W + 100 nF X2 275 VAC) plus a MOV (14D431K).
-  These sit in parallel with the coil, so they cause no leakage problem.
-- In the field, also fit an RC or MOV module directly across each contactor's A1–A2. This is the most effective single fix for the spikes.
+- ~~On the PCB, from each Cont_x to N: an RC snubber (100 Ω 1 W + 100 nF X2 275 VAC) plus a MOV.~~
+  Dropped in the implementation. It could not be routed with safe mains spacing on a board this size.
+- **Required:** fit an RC suppressor module (100 Ω + 100 nF, 275 VAC) or a 275 VAC MOV directly across each contactor's A1–A2. This is the most effective single fix for the spikes.
 
 ### 3.3 5 V distribution (star at the HLK output)
 
@@ -112,7 +115,7 @@ Rev B implements (b). Option (a) is recommended if the aux block is available.
 ### 3.6 Serial interfaces
 
 - J3 (modem): pinout unchanged: VCC = 5V_GSM, GND, VDD = 3V3 (sets 3.3 V logic level), TX, RX. Add 100 nF on VDD.
-- J2 (PZEM-004T): on the PZEM TX → ESP32 RX line, use a 4.7 k series resistor and a BAT54S clamp to 3V3/GND. Keep 10 Ω on ESP32 TX → PZEM RX.
+- J2 (PZEM-004T): implemented as a 330 Ω series resistor and a BAT54S clamp to 3V3/GND on **both** PZEM lines. 4.7 k was too high for the PZEM's optocoupler input.
 
 ### 3.7 ESP32
 
@@ -124,14 +127,14 @@ Rev B implements (b). Option (a) is recommended if the aux block is available.
 
 - 2-layer board, 2 oz copper. Remove the duplicate layout copy and add an Edge.Cuts outline.
 - **HV zone** (terminals, fuses, MOVs, diodes, NTC, HLK input, relay contacts, snubbers) and **LV zone** kept apart. No LV copper in the HV zone on either layer.
-- Creepage targets for an outdoor (dusty, humid) installation:
-  - Phase to phase (415 V): ≥ 6.5 mm
-  - Phase to neutral: ≥ 4 mm
-  - Any HV net to LV: ≥ 8 mm, using routed slots where the gap is tight (under the G5LE between coil and contact pins, under the HLK, across the PC817 and B0505S isolation barriers)
+- Spacing (as implemented and checked by DRC):
+  - Mains net to mains net (phase-phase, phase-N): ≥ 2.5 mm copper clearance.
+  - Mains net to low-voltage copper: ≥ 4 mm (custom rule), except inside the G5LE and HLK footprints, where the part sets the spacing.
+  - The original targets (6.5 mm phase-phase, 8 mm mains-LV with slots) did not fit a DIN-size board. Conformal coating and the closed enclosure (pollution degree 2) make up the margin.
 - Solid GND pour on B.Cu under the whole LV zone; stitching vias around the ESP32 and the modem connector.
 - Return currents: relay-coil return and modem return run as separate wide paths back to the HLK output star point, not under the ESP32.
 - Keep the feedback and UART traces away from relay contact traces. Cross them at 90° if they must cross.
-- HV traces: ≥ 1.5 mm (coil current is under 0.4 A inrush; width is set by robustness, not current).
+- HV traces: 1.0 mm (coil current is under 0.4 A inrush; width is set by robustness, not current).
 - Conformal coating after assembly (field deployment).
 
 ## 5. Firmware changes (outside this repo)
